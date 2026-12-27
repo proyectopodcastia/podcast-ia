@@ -3,9 +3,13 @@
   "autor": "David",
   "correo_publico": "proyectopodcastia@gmail.com",
   "url": "https://proyectopodcastia.github.io/podcast-ia",
-  "descripcion": "Las 10 noticias de inteligencia artificial del día. Guion y voz generados con IA.",
+  "descripcion": "Seguirle el ritmo a la inteligencia artificial parece un trabajo a jornada completa. Aquí te lo ponemos fácil: hasta diez noticias en unos 12 minutos, cada mañana, para que sepas qué ha pasado y por qué importa. Sin tecnicismos y sin humo.\n\nY sí, predicamos con el ejemplo: el guion y las voces están generados con IA. Puede equivocarse, así que tienes las fuentes en cada episodio.\n\nDale a seguir y ponte al día.",
   "aviso_ia": "Episodio elaborado con inteligencia artificial: guion y voz sintéticos.",
   "voz": "es-ES-Chirp3-HD-Kore",
+  "voces_gemini": [
+    "Training Voiceover 12",
+    "Authoritative Advisor 9"
+  ],
   "max_caracteres": 18000,
   "max_episodios": 60,
   "hora_limite": 10,
