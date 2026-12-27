@@ -1,0 +1,54 @@
+name: Podcast diario
+on:
+  workflow_dispatch:
+    inputs:
+      repetir:
+        description: "Rehacer el episodio de hoy si ya existe"
+        type: boolean
+        default: false
+  schedule:            # cinco intentos cada mañana, de 6:17 a 10:17
+    - cron: "17 6-10 * * *"
+      timezone: "Europe/Madrid"
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: podcast
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - id: crear
+        run: python3 podcast.py
+        env:
+          REPETIR: ${{ inputs.repetir }}
+          DRIVE_FOLDER: ${{ secrets.DRIVE_FOLDER }}
+          GOOGLE_TTS_KEY: ${{ secrets.GOOGLE_TTS_KEY }}
+      - name: Guardar el audio y reunir los episodios anteriores
+        if: steps.crear.outputs.nuevo
+        run: |
+          gh release view audio >/dev/null 2>&1 || gh release create audio --title "Audio" --notes "Archivos del podcast"
+          gh release upload audio "web/${{ steps.crear.outputs.nuevo }}" --clobber
+          for f in $(jq -r '.[].archivo' episodios.json); do
+            [ -f "web/$f" ] || gh release download audio --pattern "$f" --dir web
+          done
+          cp portada.jpg web/
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.crear.outputs.nuevo
+        with:
+          path: web
+      - uses: actions/deploy-pages@v4
+        if: steps.crear.outputs.nuevo
+      - name: Anotar el episodio como publicado
+        if: steps.crear.outputs.nuevo
+        run: |
+          git config user.name "podcast-bot"
+          git config user.email "podcast-bot@users.noreply.github.com"
+          git add episodios.json
+          git diff --cached --quiet || { git commit -m "Episodio ${{ steps.crear.outputs.nuevo }}" && git push; }
