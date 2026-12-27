@@ -1,5 +1,5 @@
 """Guion de Muse (Drive o Gmail) -> voz (Google Cloud) -> MP3 + RSS (GitHub Pages)."""
-import base64, email, email.policy, html, imaplib, json, os, re, subprocess, sys, time, wave
+import base64, email, email.policy, hashlib, html, imaplib, json, os, re, shutil, subprocess, sys, time, wave
 import io, urllib.error, urllib.parse, urllib.request, zipfile
 from datetime import datetime, timedelta
 from email.utils import format_datetime, parsedate_to_datetime
@@ -349,12 +349,17 @@ def montar(guion, destino):
 
 
 def titulo_feed(e):
-    """Título público: IA AL DÍA (27-12-2026): Titular"""
-    formato = CFG.get("formato_titulo", "IA AL DÍA ({fecha}): {titular}")
+    """Título público: NOMBRE (27-12-2026): Titular"""
+    formato = CFG.get("formato_titulo", CFG["nombre"].upper() + " ({fecha}): {titular}")
     fecha = "-".join(reversed(e["fecha"].split("-")))
     # por si Muse repite el nombre del podcast delante del titular
-    titular = re.sub(rf"^{re.escape(CFG['nombre'])}\s*(\([^)]*\))?\s*[,:.|–—-]*\s*", "", e["titulo"], flags=re.I) or e["titulo"]
+    titular = re.sub(rf"^(?:{re.escape(CFG['nombre'])}|IA al día)\s*(\([^)]*\))?\s*[,:.|–—-]*\s*", "", e["titulo"], flags=re.I) or e["titulo"]
     return formato.replace("{fecha}", fecha).replace("{titular}", titular)
+
+
+def nombre_portada():
+    """El nombre cambia con la imagen, para que Spotify detecte una portada nueva."""
+    return f"portada-{hashlib.sha256(Path('portada.jpg').read_bytes()).hexdigest()[:8]}.jpg"
 
 
 def crear_rss(episodios):
@@ -373,7 +378,7 @@ def crear_rss(episodios):
 <description>{escape(CFG['descripcion'])}</description><language>es-es</language>
 <itunes:author>{escape(CFG['autor'])}</itunes:author><itunes:explicit>false</itunes:explicit>
 <itunes:owner><itunes:name>{escape(CFG['autor'])}</itunes:name><itunes:email>{escape(CFG['correo_publico'])}</itunes:email></itunes:owner>
-<itunes:image href={quoteattr(base + '/portada.jpg')}/>
+<itunes:image href={quoteattr(base + '/' + nombre_portada())}/>
 <itunes:category text="News"><itunes:category text="Tech News"/></itunes:category>{items}
 </channel></rss>
 """
@@ -406,7 +411,10 @@ def main():
         return print("Aún no hay guion; se reintentará en la próxima ejecución.")
     d = separar(recibido)
     WEB.mkdir(exist_ok=True)
-    archivo = f"{fecha}.mp3"
+    # al rehacer un episodio, el audio cambia de nombre para que las plataformas lo vuelvan a descargar
+    repetido = os.environ.get("REPETIR") == "true"
+    archivo = f"{fecha}-{ahora:%H%M}.mp3" if repetido else f"{fecha}.mp3"
+    shutil.copy("portada.jpg", WEB / nombre_portada())
     segundos = montar(d["GUION"], WEB / archivo)
     descripcion = d["DESCRIPCION"] + "\n\n" + CFG["aviso_ia"]
     if d.get("FUENTES"):
