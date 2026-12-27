@@ -1,0 +1,40 @@
+name: Probar voces
+on: workflow_dispatch
+jobs:
+  voces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - env:
+          GOOGLE_TTS_KEY: ${{ secrets.GOOGLE_TTS_KEY }}
+        run: |
+          mkdir -p muestras
+          python3 - <<'FIN'
+          import subprocess
+          from pathlib import Path
+          import podcast
+          VOCES = {"mujer": ["Kore", "Aoede", "Sulafat", "Achernar", "Vindemiatrix"],
+                   "hombre": ["Charon", "Iapetus", "Algieba", "Achird", "Sadaltager"]}
+          TEXTO = ("Hola, esto es IA al día. Hoy arrancamos con una noticia que dará que hablar: "
+                   "una nueva herramienta promete resumir reuniones enteras en segundos. "
+                   "¿Suena bien, verdad? Pues tiene truco, y te lo cuento ahora mismo.")
+          n = 0
+          for genero, nombres in VOCES.items():
+              for nombre in nombres:
+                  podcast.CFG["voz"] = f"es-ES-Chirp3-HD-{nombre}"
+                  try:
+                      audio = podcast.locutar(TEXTO)
+                  except SystemExit as error:
+                      print(f"{nombre}: no disponible. {error}")
+                      continue
+                  n += 1
+                  Path("m.wav").write_bytes(audio)
+                  subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "m.wav", "-b:a", "128k",
+                                  f"muestras/{n:02d}-{nombre}-{genero}.mp3"], check=True)
+                  print(f"{nombre} ({genero}): lista")
+          FIN
+      - uses: actions/upload-artifact@v4
+        with:
+          name: muestras-de-voces
+          path: muestras
