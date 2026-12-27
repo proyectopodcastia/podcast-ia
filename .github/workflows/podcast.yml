@@ -29,6 +29,7 @@ jobs:
         env:
           REPETIR: ${{ inputs.repetir }}
           DRIVE_FOLDER: ${{ secrets.DRIVE_FOLDER }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GOOGLE_TTS_KEY: ${{ secrets.GOOGLE_TTS_KEY }}
       - name: Guardar el audio y reunir los episodios anteriores
         if: steps.crear.outputs.nuevo

@@ -1,0 +1,24 @@
+name: Prueba con mi guion
+on:
+  workflow_dispatch:
+    inputs:
+      voces:
+        description: "Una voz, o varias separadas por comas para que se turnen"
+        default: "Podcaster 5, Podcaster 7"
+        required: true
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: python3 podcast.py
+        env:
+          PRUEBA: ${{ inputs.voces }}
+          DRIVE_FOLDER: ${{ secrets.DRIVE_FOLDER }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_TTS_KEY: ${{ secrets.GOOGLE_TTS_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prueba
+          path: prueba.mp3
