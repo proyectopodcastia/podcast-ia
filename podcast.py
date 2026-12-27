@@ -348,10 +348,17 @@ def montar(guion, destino):
     return round(duracion(destino))
 
 
+def titulo_feed(e):
+    """Título público: IA AL DÍA (27-12-2026): Titular"""
+    formato = CFG.get("formato_titulo", "IA AL DÍA ({fecha}): {titular}")
+    fecha = "-".join(reversed(e["fecha"].split("-")))
+    return formato.replace("{fecha}", fecha).replace("{titular}", e["titulo"])
+
+
 def crear_rss(episodios):
     base = CFG["url"].rstrip("/")
     items = "".join(f"""
-<item><title>{escape(e['titulo'])}</title>
+<item><title>{escape(titulo_feed(e))}</title>
 <description>{escape(e['descripcion'])}</description>
 <enclosure url={quoteattr(f"{base}/{e['archivo']}")} length="{e['bytes']}" type="audio/mpeg"/>
 <guid isPermaLink="false">{e['fecha']}</guid><pubDate>{e['publicado']}</pubDate>
