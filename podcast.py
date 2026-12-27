@@ -23,13 +23,25 @@ def drive(ruta, **parametros):
         sys.exit(f"Google Drive respondió {e.code}: {e.read().decode()[:500]}")
 
 
+def listar(carpeta, nivel=0):
+    """Archivos de la carpeta y de sus subcarpetas (año, mes...)."""
+    elementos = json.loads(drive("", q=f"'{carpeta}' in parents and trashed = false",
+                                 orderBy="modifiedTime desc", pageSize=200,
+                                 fields="files(id,name,mimeType,modifiedTime)"))["files"]
+    archivos = []
+    for e in elementos:
+        if e["mimeType"] != "application/vnd.google-apps.folder":
+            archivos.append(e)
+        elif nivel < 4:
+            archivos += listar(e["id"], nivel + 1)
+    return archivos
+
+
 def leer_drive(hoy):
     """Devuelve el guion más reciente de la carpeta, si se ha creado o cambiado hoy."""
     # admite tanto el identificador como el enlace completo de la carpeta
-    carpeta = re.search(r"[-\w]{20,}", os.environ["DRIVE_FOLDER"]).group()
-    archivos = json.loads(drive("", q=f"'{carpeta}' in parents and trashed = false",
-                                orderBy="modifiedTime desc", pageSize=20,
-                                fields="files(id,name,mimeType,modifiedTime)"))["files"]
+    raiz = re.search(r"[-\w]{20,}", os.environ["DRIVE_FOLDER"]).group()
+    archivos = sorted(listar(raiz), key=lambda a: a["modifiedTime"], reverse=True)
     if not archivos:
         sys.exit("No veo archivos en la carpeta de Drive: está vacía o no se comparte con «Cualquier persona con el enlace».")
     for a in archivos:
