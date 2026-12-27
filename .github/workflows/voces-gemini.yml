@@ -1,0 +1,129 @@
+name: Probar voces de Gemini
+on:
+  workflow_dispatch:
+    inputs:
+      voces:
+        description: "Nombres exactos separados por comas (vacío: selección automática)"
+        default: ""
+jobs:
+  voces:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VOCES: ${{ inputs.voces }}
+        run: |
+          cat > probar.py <<'FIN'
+          import base64, json, os, re, subprocess, sys, time
+          import urllib.error, urllib.parse, urllib.request
+          from pathlib import Path
+
+          API = "https://generativelanguage.googleapis.com/v1beta/"
+          MAXIMO = 14
+          ESTILO = ("Presentadora o presentador de podcast, voz cercana y despierta, ritmo ágil y natural, "
+                    "como quien se lo cuenta a un amigo. Sin sobreactuar.")
+          TEXTO = ("Hola, esto es IA al día. Hoy arrancamos con una noticia que dará que hablar: "
+                   "una nueva herramienta promete resumir reuniones enteras en segundos. "
+                   "¿Suena bien, verdad? Pues tiene truco, y te lo cuento ahora mismo.")
+
+          def llamar(ruta, cuerpo=None):
+              pet = urllib.request.Request(API + ruta, json.dumps(cuerpo).encode() if cuerpo else None,
+                                           {"x-goog-api-key": os.environ["GEMINI_API_KEY"],
+                                            "Content-Type": "application/json"})
+              for intento in range(4):
+                  try:
+                      with urllib.request.urlopen(pet, timeout=180) as r:
+                          return json.load(r)
+                  except urllib.error.HTTPError as e:
+                      detalle = e.read().decode()[:600]
+                      if e.code not in (429, 500, 503) or intento == 3:
+                          raise RuntimeError(f"Gemini respondió {e.code}: {detalle}")
+                      time.sleep(20)
+
+          def buscar_audio(x):
+              if isinstance(x, dict):
+                  if x.get("type") == "audio" and x.get("data"):
+                      return x["data"]
+                  x = list(x.values())
+              if isinstance(x, list):
+                  for y in x:
+                      if (a := buscar_audio(y)):
+                          return a
+
+          def catalogo():
+              voces, pagina = [], ""
+              while True:
+                  consulta = {"language_code": "es-ES", "type": "prebuilt", "page_size": 1000}
+                  if pagina:
+                      consulta["page_token"] = pagina
+                  r = llamar("voices?" + urllib.parse.urlencode(consulta))
+                  voces += r.get("voices", [])
+                  pagina = r.get("next_page_token")
+                  if not pagina:
+                      return voces
+
+          def puntos(v):
+              t = f"{v.get('display_name')} {v.get('description')}".lower()
+              p = sum(n for clave, n in {"podcast": 6, "news": 5, "radio": 5, "broadcast": 5, "journalist": 5,
+                                         "voiceover": 4, "narrat": 4, "host": 4, "influencer": 3, "story": 2,
+                                         "friendly": 2, "warm": 2, "natural": 1}.items() if clave in t)
+              edad = re.search(r"(\d+)-year-old", t)
+              return p + (2 if edad and 25 <= int(edad[1]) <= 48 else 0)
+
+          try:
+              voces = catalogo()
+              if not voces:
+                  sys.exit("La API no devuelve voces es-ES.")
+              Path("muestras").mkdir(exist_ok=True)
+              Path("muestras/todas-las-voces-de-espana.txt").write_text("\n".join(sorted(
+                  f"{v.get('display_name')} | {v.get('gender')} | {v['id']} | {v.get('description')}" for v in voces)), "utf-8")
+              print(f"Hay {len(voces)} voces de español de España.")
+              pedidas = [n.strip().lower() for n in os.environ["VOCES"].split(",") if n.strip()]
+              if pedidas:
+                  elegidas = [v for v in voces if str(v.get("display_name")).lower() in pedidas]
+                  if not elegidas:
+                      sys.exit("Ningún nombre coincide con las voces es-ES.")
+              else:
+                  mejores, grupos = sorted(voces, key=puntos, reverse=True), {}
+                  for v in mejores:
+                      grupos.setdefault(str(v.get("gender")).lower(), []).append(v)
+                  # se alternan géneros para comparar
+                  elegidas = []
+                  while len(elegidas) < min(MAXIMO, len(voces)):
+                      elegidas += [g.pop(0) for g in grupos.values() if g]
+                  elegidas = elegidas[:MAXIMO]
+          except RuntimeError as e:
+              sys.exit(str(e))
+
+          hechas = 0
+          for v in elegidas:
+              nombre = v.get("display_name") or v["id"]
+              try:
+                  r = llamar("interactions", {
+                      "model": "gemini-3.8-flash-tts",
+                      "input": [{"type": "user_input", "content": [{"type": "text", "text": TEXTO, "annotations": [
+                          {"type": "speech_metadata", "style": ESTILO}]}]}],
+                      "response_format": {"type": "audio"},
+                      "generation_config": {"speech_config": [{"voice": v["id"]}]}})
+                  audio = buscar_audio(r)
+                  if not audio:
+                      raise RuntimeError("respuesta sin audio")
+              except RuntimeError as e:
+                  print(f"{nombre}: {e}")
+                  continue
+              hechas += 1
+              Path("m.wav").write_bytes(base64.b64decode(audio))
+              limpio = re.sub(r"[^\w -]", "", nombre)
+              subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "m.wav", "-b:a", "128k",
+                              f"muestras/{hechas:02d} {limpio} ({v.get('gender')}).mp3"], check=True)
+              print(f"Lista: {nombre} | {v.get('gender')} | {v.get('description')}")
+          if not hechas:
+              sys.exit("No se ha podido generar ninguna muestra. Mira los mensajes de arriba.")
+          FIN
+          python3 -u probar.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: voces-de-gemini
+          path: muestras
