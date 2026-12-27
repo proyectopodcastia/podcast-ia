@@ -1,0 +1,16 @@
+{
+  "nombre": "IA al día",
+  "autor": "David",
+  "correo_publico": "proyectopodcastia@gmail.com",
+  "url": "https://proyectopodcastia.github.io/podcast-ia",
+  "descripcion": "Las 10 noticias de inteligencia artificial del día. Guion y voz generados con IA.",
+  "aviso_ia": "Episodio elaborado con inteligencia artificial: guion y voz sintéticos.",
+  "voz": "es-ES-Chirp3-HD-Kore",
+  "max_caracteres": 18000,
+  "max_episodios": 60,
+  "hora_limite": 10,
+  "volumen_musica": 0.8,
+  "segundos_intro": 5,
+  "segundos_pausa": 2.5,
+  "segundos_cierre": 7
+}

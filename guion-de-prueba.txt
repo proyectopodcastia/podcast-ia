@@ -1,0 +1,21 @@
+TITULO: Episodio de prueba
+
+DESCRIPCION: Primera prueba del podcast automático.
+
+GUION:
+Hola, esto es IA al día, un podcast con guion y voz generados por inteligencia artificial.
+
+[PAUSA]
+
+Hoy no hay noticias: este episodio solo comprueba que todo funciona. El programa ha leído un documento de Google Drive, lo ha convertido en voz y ha preparado el archivo que Spotify necesita.
+
+[PAUSA]
+
+Si estás escuchando esto con claridad, el recorrido completo está bien montado. A partir de mañana, este mismo camino lo seguirá el guion que escriba Muse cada mañana, con las diez noticias más importantes del día.
+
+[PAUSA]
+
+Gracias por escuchar. Hasta mañana.
+
+FUENTES:
+- https://github.com
