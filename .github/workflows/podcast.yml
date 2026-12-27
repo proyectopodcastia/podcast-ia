@@ -52,4 +52,12 @@ jobs:
           git config user.name "podcast-bot"
           git config user.email "podcast-bot@users.noreply.github.com"
           git add episodios.json
-          git diff --cached --quiet || { git commit -m "Episodio ${{ steps.crear.outputs.nuevo }}" && git push; }
+          git diff --cached --quiet && exit 0
+          git commit -m "Episodio ${{ steps.crear.outputs.nuevo }}"
+          # si has subido archivos mientras tanto, los incorpora y lo intenta otra vez
+          for intento in 1 2 3 4 5; do
+            git push && exit 0
+            git pull --rebase || exit 1
+            sleep 3
+          done
+          exit 1
