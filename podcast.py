@@ -352,7 +352,9 @@ def titulo_feed(e):
     """Título público: IA AL DÍA (27-12-2026): Titular"""
     formato = CFG.get("formato_titulo", "IA AL DÍA ({fecha}): {titular}")
     fecha = "-".join(reversed(e["fecha"].split("-")))
-    return formato.replace("{fecha}", fecha).replace("{titular}", e["titulo"])
+    # por si Muse repite el nombre del podcast delante del titular
+    titular = re.sub(rf"^{re.escape(CFG['nombre'])}\s*(\([^)]*\))?\s*[,:.|–—-]*\s*", "", e["titulo"], flags=re.I) or e["titulo"]
+    return formato.replace("{fecha}", fecha).replace("{titular}", titular)
 
 
 def crear_rss(episodios):
